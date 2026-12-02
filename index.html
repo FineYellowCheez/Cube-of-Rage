@@ -1,0 +1,2203 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Cube of Rage</title>
+<style>
+  html, body {
+    margin: 0;
+    padding: 0;
+    height: 100%;
+    background: #141418;
+    overflow: hidden;
+  }
+  #wrap {
+    width: 100%;
+    height: 100%;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+  }
+  canvas {
+    background: #1e1e23;
+    box-shadow: 0 0 40px rgba(0,0,0,0.8);
+    image-rendering: auto;
+    max-width: 100%;
+    max-height: 100%;
+    outline: none;
+  }
+  #hint {
+    position: fixed;
+    left: 50%;
+    bottom: 6px;
+    transform: translateX(-50%);
+    color: #55555f;
+    font: 12px Verdana, sans-serif;
+    pointer-events: none;
+    user-select: none;
+  }
+</style>
+</head>
+<body>
+<div id="wrap"><canvas id="game" width="800" height="600" tabindex="0"></canvas></div>
+<div id="hint">Click the game to give it focus. Keys: WASD/Arrows · Space/W/Up jump · Shift/Z/K dash · Esc menu · R die</div>
+<script>
+"use strict";
+
+/* ============================ CONSTANTS ============================ */
+const SCREEN_WIDTH  = 800;
+const SCREEN_HEIGHT = 600;
+const FPS = 60;
+
+/* Palette (RGB arrays) */
+const WHITE       = [240, 240, 240];
+const BLACK       = [20, 20, 20];
+const RED         = [235, 60, 60];
+const BLUE        = [60, 120, 255];
+const CYAN        = [100, 255, 255];
+const GRAY        = [100, 100, 110];
+const LIGHT_GRAY  = [160, 160, 170];
+const TRICK_GRAY  = [180, 150, 150];
+const DARK_GRAY   = [50, 50, 50];
+const BG_COLOR    = [30, 30, 35];
+const GRID_COLOR  = [50, 50, 60];
+const GREEN       = [80, 220, 100];
+const GOLD        = [255, 215, 0];
+const CONVEYOR_COLOR = [80, 80, 80];
+const BLINK_COLOR = [100, 200, 200];
+const SPRING_COLOR = [50, 200, 50];
+const TURRET_COLOR = [150, 50, 50];
+const SAW_COLOR   = [200, 200, 200];
+const BUTTON_COLOR = [200, 50, 50];
+
+/* ============================ CREDITS DATA ============================ */
+const CREDITS_TEXT = [
+  ["CREDITS", GOLD],
+  ["", WHITE],
+  ["Coding Help", CYAN],
+  ["Gemini AI", WHITE],
+  ["", WHITE],
+  ["Original Idea and Design", CYAN],
+  ["Luke Bartholomew", WHITE],
+  ["", WHITE],
+  ["Narrator's Messages", CYAN],
+  ["HCCPHS Students", WHITE],
+  ["", WHITE],
+  ["Inspired By", CYAN],
+  ["Fever Meme", WHITE],
+  ["", WHITE],
+  ["Testing", CYAN],
+  ["Luke Bartholomew", WHITE],
+  ["and other HCCPHS students", WHITE],
+  ["", WHITE],
+  ["", WHITE],
+  ["THANK YOU FOR PLAYING!", GREEN]
+];
+
+/* ============================ TAUNT LIST ============================ */
+const TAUNTS = [
+  "Endurance test initiated.", "Too greedy.", "The dash is a tool, not a crutch.",
+  "Watch the timing.", "Trust nothing.", "Gravity wins.", "Precision required.",
+  "Checkpoints are a luxury.", "Mind the saws.", "You thought it was over?",
+  "We are just getting started.", "Don't give up now.", "Sometimes, it's just bad luck.",
+  "System error: Player too skilled.", "Just a little further... maybe.",
+  "Pain is temporary. Victory is forever.", "Are we there yet?",
+  "Are your fingers tired yet?", "How are you even this bad?", "...",
+  "Skill issue.", "Imagine 3D.", "Wow. You're genuinely horrible.", "Seriously?",
+  "Wanna quit yet?", "My grandma is better than you.", "Watch out for that spike there!",
+  "Ok, you walked right into that one.", "Watch your head.",
+  "Improvement? Really? I don't think so.", "Did you blink?", "I could do this all day.",
+  "Nuh uh", "Did you really think it would be that easy???",
+  "Even DougDoug is better than you.", "I could've made this infinitely easier, but I'm not gonna!",
+  "Oh no! You died!", "You'd have better luck on slots.",
+  "How do you fall? You don't even need depth perception!", "I might just quit.",
+  "Well, at least you didn't fall up.",
+  "Have you tried turning it off and on again?",
+  "Error 404: Skill not found.",
+  "I'm actually impressed by how bad that was.",
+  "That was purely optional.",
+  "Have you considered playing Stardew Valley instead?",
+  "Oof.",
+  "Yikes.",
+  "ZzzZZzzzzZzz.....",
+  "Hey Sherlock, maybe investigate better techniques.",
+  "Hey, good job!",
+  "You've got mail! Never mind.",
+  "I can't decide what this is: a comedy or just pure failure.",
+  "Who do you work for?",
+  "This isn't pong. Focus!",
+  "Big oof.",
+  "I'd ask for a refund if I were you.",
+  "Are you playing with a USB steering wheel?",
+  "Physics is hard, isn't it?",
+  "Newton is laughing at you.",
+  "Calculated? I think not.",
+  "That wasn't a glitch. That was you.",
+  "Is the rage getting to you?",
+  "This is the end.    ...   ...   I think.",
+  "Should have been better.",
+  "WASD is for Why Are Some Dumb people playing this game?",
+  "It was lag, I swear!",
+  "So, you mean to tell me you died AGAIN?",
+  "Oh, look. Another checkpoint missed.",
+  "Just stop dying. It's not that hard.",
+  "Skill issue.",
+  "The board of Education might need to implement this into the system.",
+  "Do you wanna be the guy?",
+  "Don't blame the lag.",
+  "Don't blame the controller.",
+  "Don't blame me.",
+  "Loading next failure...",
+  "Speedrun? More like slow-walk.",
+  "You are finding new and exciting ways to fail.",
+  "Keep going, I need the data on human incompetence.",
+  "Failure is the best teacher. You must be a genius by now.",
+  "Splat.",
+  "Another one bites the dust.",
+  "Maybe try opening your eyes?",
+  "Tactical reset.",
+  "You meant to do that, right?",
+  "I've seen better moves in a text adventure.",
+  "Do you need a tutorial for the tutorial?",
+  "Go touch grass.",
+  "Emotional damage.",
+  "Respawning... unfortunately.",
+  "Insert coin to continue.",
+  "Game Over. Just kidding, you wish.",
+  "I am judging you.",
+  "Even the spikes feel bad for you.",
+  "Have you tried NOT dying?",
+  "That looked painful.",
+  "Try jumping next time.",
+  "A for effort. F for execution.",
+  "My processing power is wasted on this.",
+  "Lag? Sure, let's say it was lag.",
+  "You're making this look difficult.",
+  "Are you doing this on purpose?",
+  "I bet you think that was unfair.",
+  "Nope.",
+  "Not quite.",
+  "Almost... but actually nowhere close.",
+  "Try using your other hand.",
+  "Keyboard broken?",
+  "Is your monitor on?",
+  "Gravity: 1, You: 0.",
+  "This is why we can't have nice things.",
+  "Look left. Look right. Now die.",
+  "Stop hitting yourself.",
+  "I hope nobody is watching you play this.",
+  "Embarrassing.",
+  "I'm jumping next time. What about you?",
+  "Are you actually trying?",
+  "Resetting simulation.",
+  "Try again. Fail again. Fail better.",
+  "You are testing my patience.",
+  "If at first you don't succeed... die 50 more times.",
+  "Rage quit imminent?",
+  "Check your pulse.",
+  "You have the reaction time of a sloth.",
+  "The floor is lava. Oh wait, it's just death.",
+  "You missed.",
+  "For the reason of no apparent reason: What the Hecky.",
+  "Kicked the bucket?",
+  "2, 4, 6, 8, Who do we appreciate? Not you.",
+  "Nice try.",
+  "Swing and a miss.",
+  "I'm writing this down in your permanent record.",
+  "Definition of insanity: doing this again.",
+  "Maybe video games aren't your thing.",
+  "Try Sudoku.",
+  "Go get a job.",
+  "Controller disconnected? No? Oh.",
+  "Why are you like this?",
+  "I'm not mad, just disappointed.",
+  "Do better.",
+  "I don't even know what to say here.",
+  "LOL ded.",
+  "Did the void of darkness inhale you?",
+  "NOW are you raging?",
+  "Do you want some crutches?",
+  "Charging...",
+  "Keyboard broken? I think not.",
+  "Dude. You need to grow up and just deal with it.",
+  "What.",
+  "Lobotomized.",
+  "Be better.",
+  "Get good.",
+  "Git gud.",
+  "L + Ratio + Fell off + You died.",
+  "Imagine beating this level.",
+  "Your depth perception is abstract.",
+  "Precision is key. You lost the key.",
+  "Are we having fun yet?",
+  "I can wait.",
+  "Take your time.",
+  "Don't rush, you'll just die faster.",
+  "Have a break. Have a respawn.",
+  "Loading excuse...",
+  "Generating sympathy... Failed.",
+  "Analyzing playstyle... Conclusion: Bad.",
+  "You stumbled.",
+  "Watch your step."
+];
+
+/* ============================ CANVAS / UTIL ============================ */
+const canvas = document.getElementById("game");
+const ctx = canvas.getContext("2d");
+
+const F = (size, bold) => (bold === false ? "" : "bold ") + size + "px Verdana, Geneva, sans-serif";
+const font        = F(18);
+const big_font    = F(50);
+const title_font  = F(80);
+const menu_font   = F(24, false);
+const credit_font = F(30);
+
+function css(c, a) {
+  const al = (a === undefined) ? 1 : a;
+  return "rgba(" + c[0] + "," + c[1] + "," + c[2] + "," + al + ")";
+}
+
+function randInt(a, b) { return Math.floor(Math.random() * (b - a + 1)) + a; }
+function uniform(a, b) { return a + Math.random() * (b - a); }
+function choice(arr) { return arr[Math.floor(Math.random() * arr.length)]; }
+function trunc(n) { return n < 0 ? Math.ceil(n) : Math.floor(n); }
+function ticks() { return performance.now(); }
+
+function fillRect(x, y, w, h, color) {
+  ctx.fillStyle = css(color);
+  ctx.fillRect(x, y, w, h);
+}
+function strokeRect(x, y, w, h, color, lw) {
+  ctx.strokeStyle = css(color);
+  ctx.lineWidth = lw;
+  ctx.strokeRect(x, y, w, h);
+}
+function drawText(text, x, y, f, color, align) {
+  ctx.font = f;
+  ctx.textAlign = align || "left";
+  ctx.textBaseline = "top";
+  ctx.fillStyle = css(color);
+  ctx.fillText(text, x, y);
+}
+function textWidth(text, f) { ctx.font = f; return ctx.measureText(text).width; }
+function textHeight(f) {
+  const m = f.match(/(\d+)px/);
+  return m ? Math.round(parseInt(m[1], 10) * 1.16) : 20;
+}
+
+/* rectangle overlap (pygame semantics: touching edges do not count) */
+function overlap(a, b) {
+  return a.x < b.x + b.w && a.x + a.w > b.x && a.y < b.y + b.h && a.y + a.h > b.y;
+}
+
+function pointInTriangle(px, py, ax, ay, bx, by, cx, cy) {
+  const d1 = (px - bx) * (ay - by) - (ax - bx) * (py - by);
+  const d2 = (px - cx) * (by - cy) - (bx - cx) * (py - cy);
+  const d3 = (px - ax) * (cy - ay) - (cx - ax) * (py - ay);
+  const neg = (d1 < 0) || (d2 < 0) || (d3 < 0);
+  const pos = (d1 > 0) || (d2 > 0) || (d3 > 0);
+  return !(neg && pos);
+}
+
+/* triangle (given absolute coords) vs rect intersection (mask-collision stand-in) */
+function triangleRect(ax, ay, bx, by, cx, cy, r) {
+  // any triangle vertex inside rect
+  const verts = [[ax, ay], [bx, by], [cx, cy]];
+  for (const v of verts) {
+    if (v[0] >= r.x && v[0] <= r.x + r.w && v[1] >= r.y && v[1] <= r.y + r.h) return true;
+  }
+  // any rect corner inside triangle
+  const corners = [[r.x, r.y], [r.x + r.w, r.y], [r.x, r.y + r.h], [r.x + r.w, r.y + r.h]];
+  for (const c of corners) {
+    if (pointInTriangle(c[0], c[1], ax, ay, bx, by, cx, cy)) return true;
+  }
+  // edge/edge crossings
+  function segInt(p1, p2, p3, p4) {
+    function d(x1, y1, x2, y2, x3, y3) { return (x2 - x1) * (y3 - y1) - (y2 - y1) * (x3 - x1); }
+    const d1 = d(p3[0], p3[1], p4[0], p4[1], p1[0], p1[1]);
+    const d2 = d(p3[0], p3[1], p4[0], p4[1], p2[0], p2[1]);
+    const d3 = d(p1[0], p1[1], p2[0], p2[1], p3[0], p3[1]);
+    const d4 = d(p1[0], p1[1], p2[0], p2[1], p4[0], p4[1]);
+    return ((d1 > 0 && d2 < 0) || (d1 < 0 && d2 > 0)) && ((d3 > 0 && d4 < 0) || (d3 < 0 && d4 > 0));
+  }
+  const triEdges = [[verts[0], verts[1]], [verts[1], verts[2]], [verts[2], verts[0]]];
+  const rectEdges = [
+    [[r.x, r.y], [r.x + r.w, r.y]],
+    [[r.x + r.w, r.y], [r.x + r.w, r.y + r.h]],
+    [[r.x + r.w, r.y + r.h], [r.x, r.y + r.h]],
+    [[r.x, r.y + r.h], [r.x, r.y]]
+  ];
+  for (const te of triEdges) {
+    for (const re of rectEdges) {
+      if (segInt(te[0], te[1], re[0], re[1])) return true;
+    }
+  }
+  return false;
+}
+
+/* ============================ CAMERA ============================ */
+class Camera {
+  constructor(width, height) {
+    this.width = width;
+    this.height = height;
+    this.scroll_x = 0;
+    this.scroll_y = 0;
+    this.shake = 0;
+  }
+  applyRect(r) {
+    let x = Math.round(r.x - this.scroll_x);
+    let y = Math.round(r.y - this.scroll_y);
+    if (this.shake > 0) {
+      x += randInt(-this.shake, this.shake);
+      y += randInt(-this.shake, this.shake);
+    }
+    return { x: x, y: y, w: r.w, h: r.h };
+  }
+  applyCenter(cx, cy) {
+    let x = Math.round(cx - this.scroll_x);
+    let y = Math.round(cy - this.scroll_y);
+    if (this.shake > 0) {
+      x += randInt(-this.shake, this.shake);
+      y += randInt(-this.shake, this.shake);
+    }
+    return { x: x, y: y };
+  }
+  update(target) {
+    const tx = target.centerx - SCREEN_WIDTH / 2;
+    const ty = target.centery - SCREEN_HEIGHT / 2;
+    this.scroll_x += (tx - this.scroll_x) * 0.1;
+    this.scroll_y += (ty - this.scroll_y) * 0.1;
+    if (this.shake > 0) this.shake -= 1;
+    this.scroll_x = Math.max(0, Math.min(this.scroll_x, this.width - SCREEN_WIDTH));
+    this.scroll_y = Math.min(this.scroll_y, this.height - SCREEN_HEIGHT);
+  }
+}
+
+/* ============================ PARTICLES ============================ */
+class Particle {
+  constructor(x, y, color, speed_range, size, decay) {
+    speed_range = (speed_range === undefined) ? 3 : speed_range;
+    size = (size === undefined) ? 4 : size;
+    decay = (decay === undefined) ? 0.2 : decay;
+    this.x = x;
+    this.y = y;
+    this.color = color;
+    this.size = size;
+    this.vx = uniform(-speed_range, speed_range);
+    this.vy = uniform(-speed_range, speed_range);
+    this.life = randInt(20, 40);
+    this.decay = decay;
+  }
+  update() {
+    this.x += this.vx;
+    this.y += this.vy;
+    this.size -= this.decay;
+    this.life -= 1;
+  }
+  draw(camera) {
+    if (this.size > 0) {
+      const r = { x: this.x, y: this.y, w: this.size, h: this.size };
+      const p = camera ? camera.applyRect(r) : { x: Math.round(r.x), y: Math.round(r.y), w: r.w, h: r.h };
+      ctx.fillStyle = css(this.color);
+      ctx.fillRect(p.x, p.y, Math.max(1, Math.round(p.w)), Math.max(1, Math.round(p.h)));
+    }
+  }
+}
+
+let particles = [];
+function spawn_particles(x, y, count, color, speed) {
+  speed = (speed === undefined) ? 3 : speed;
+  for (let i = 0; i < count; i++) particles.push(new Particle(x, y, color, speed));
+}
+
+/* ============================ GROUPS ============================ */
+let platforms = [];
+let hazards = [];
+let checkpoints = [];
+let portals = [];
+let invisible_blocks = [];
+let turrets = [];
+let bullets = [];
+let springs = [];
+let saws = [];
+let falling_spikes = [];
+let troll_buttons = [];
+let tutorial_signs = [];
+
+/* ============================ GLOBALS ============================ */
+let player = null;
+let camera = null;
+let death_count = 0;
+let narrator_text = "Good luck. You'll need it.";
+let game_won = false;
+let game_state = "MENU";
+let current_mode = "MAIN";
+let scroll_y = 0;
+let credits_timer = 0;
+let fade_alpha = 0;
+let respawn_timer = 0;      // ms, replaces pygame.time.set_timer(USEREVENT, 700)
+const keys = Object.create(null);
+
+/* ============================ PLAYER ============================ */
+class Player {
+  constructor(x, y) {
+    this.w = 30;
+    this.h = 30;
+    this.x = x;
+    this.y = y;
+    this.vel_y = 0;
+    this.vel_x = 0;
+    this.speed = 6;
+    this.jump_power = -15;
+    this.alive = true;
+    this.start_pos = [x, y];
+    this.checkpoint_pos = [x, y];
+    this.coyote_timer = 0;
+    this.dash_cooldown = 0;
+    this.is_dashing = false;
+    this.dash_timer = 0;
+    this.facing_right = true;
+    this.is_doomed = false;
+    this.doom_timer = 0;
+    this.color = BLUE;
+  }
+  /* rect accessors (pygame-style) */
+  get left() { return this.x; }
+  get right() { return this.x + this.w; }
+  get top() { return this.y; }
+  get bottom() { return this.y + this.h; }
+  get centerx() { return this.x + this.w / 2; }
+  get centery() { return this.y + this.h / 2; }
+  rect() { return { x: this.x, y: this.y, w: this.w, h: this.h }; }
+  setTopLeft(x, y) { this.x = x; this.y = y; }
+
+  respawn() {
+    this.x = this.checkpoint_pos[0];
+    this.y = this.checkpoint_pos[1];
+    this.vel_y = 0;
+    this.vel_x = 0;
+    this.alive = true;
+    this.dash_cooldown = 0;
+    this.is_dashing = false;
+    this.color = BLUE;
+    this.is_doomed = false;
+    this.doom_timer = 0;
+  }
+
+  full_reset() {
+    this.checkpoint_pos = [this.start_pos[0], this.start_pos[1]];
+    this.x = this.start_pos[0];
+    this.y = this.start_pos[1];
+    for (const c of checkpoints) { c.active = false; }
+    narrator_text = "Curiosity killed the progress. Starting over.";
+    spawn_particles(this.centerx, this.centery, 50, RED, 10);
+    camera.shake = 30;
+  }
+
+  update(keys, platforms, hazards, invisible_blocks, springs, falling_spikes, troll_buttons) {
+    if (!this.alive) return;
+
+    if (!this.is_doomed && !game_won) {
+      if (randInt(1, 50000) === 1) {
+        this.is_doomed = true;
+        this.doom_timer = 150;
+        narrator_text = "You are doing way too good. Slow down a bit.";
+      }
+    }
+
+    if (this.is_doomed) {
+      this.doom_timer -= 1;
+      if (Math.floor(this.doom_timer / 5) % 2 === 0) this.color = RED;
+      else this.color = BLUE;
+      if (this.doom_timer <= 0) {
+        this.die();
+        return;
+      }
+    }
+
+    let target_vx = 0;
+    if (!this.is_dashing) {
+      if (keys["ArrowLeft"] || keys["a"]) { target_vx = -this.speed; this.facing_right = false; }
+      if (keys["ArrowRight"] || keys["d"]) { target_vx = this.speed; this.facing_right = true; }
+      this.vel_x += (target_vx - this.vel_x) * 0.2;
+    }
+
+    if (this.dash_cooldown > 0) this.dash_cooldown -= 1;
+
+    /* Dash input */
+    const dash_pressed = keys["ShiftLeft"] || keys["ShiftRight"] || keys["z"] || keys["k"];
+    if (dash_pressed && this.dash_cooldown === 0) {
+      this.is_dashing = true;
+      this.dash_timer = 10;
+      this.dash_cooldown = 60;
+      spawn_particles(this.centerx, this.centery, 20, CYAN, 4);
+    }
+
+    if (this.is_dashing) {
+      this.vel_x = this.facing_right ? 20 : -20;
+      this.vel_y = 0;
+      this.dash_timer -= 1;
+      spawn_particles(this.centerx, this.centery, 2, CYAN, 1);
+      if (this.dash_timer <= 0) {
+        this.is_dashing = false;
+        this.vel_x = this.facing_right ? 2 : -2;
+      }
+    } else {
+      this.vel_y += 0.7;
+    }
+
+    /* --- HORIZONTAL MOVEMENT & COLLISION --- */
+    this.x += trunc(this.vel_x);
+    this.check_horizontal(platforms);
+
+    for (const b of invisible_blocks) {
+      if (overlap(this.rect(), b.rect)) {
+        if (this.vel_x > 0) this.x = b.rect.x - this.w;
+        else if (this.vel_x < 0) this.x = b.rect.x + b.rect.w;
+        this.vel_x = 0;
+      }
+    }
+
+    /* --- VERTICAL MOVEMENT & COLLISION --- */
+    this.y += trunc(this.vel_y);
+    const is_grounded = this.check_vertical(platforms, invisible_blocks, springs, troll_buttons);
+
+    if (is_grounded) this.coyote_timer = 8;
+    else this.coyote_timer -= 1;
+
+    const jump_pressed = keys["Space"] || keys["ArrowUp"] || keys["w"];
+    if (jump_pressed && this.coyote_timer > 0) {
+      this.vel_y = this.jump_power;
+      this.coyote_timer = 0;
+      spawn_particles(this.centerx, this.bottom, 10, WHITE, 2);
+    }
+
+    /* Variable jump height */
+    if (!jump_pressed && this.vel_y < -3) this.vel_y = -3;
+
+    const pr = this.rect();
+    for (const hz of hazards) if (hz.hitsRect(pr)) { this.die(); break; }
+    for (const b of bullets) if (overlap(pr, b.rect)) { this.die(); break; }
+    for (const fs of falling_spikes) if (fs.hitsRect(pr)) { this.die(); break; }
+    for (const saw of saws) {
+      if (saw.state === "ACTIVE" && saw.hitsCircle(pr, 15)) { this.die(); break; }
+    }
+
+    if (this.y > 20000) this.die();
+  }
+
+  check_horizontal(platforms) {
+    for (const p of platforms) {
+      if (p.visible === false) continue;
+      if (!overlap(this.rect(), p.rect)) continue;
+      if (this.vel_x > 0) this.x = p.rect.x - this.w;
+      else if (this.vel_x < 0) this.x = p.rect.x + p.rect.w;
+      this.vel_x = 0;
+    }
+  }
+
+  check_vertical(platforms, invisible_blocks, springs, troll_buttons) {
+    let grounded = false;
+
+    for (const s of springs) {
+      if (overlap(this.rect(), s.rect)) {
+        if (this.vel_y > 0) {
+          this.y = s.rect.y - this.h;
+          this.vel_y = -22;
+          this.is_dashing = false;
+          spawn_particles(this.centerx, this.bottom, 15, GREEN, 5);
+          return false;
+        }
+      }
+    }
+
+    for (const t of troll_buttons) {
+      if (overlap(this.rect(), t.rect)) {
+        if (this.vel_y > 0) {
+          this.full_reset();
+          return false;
+        }
+      }
+    }
+
+    for (const p of platforms) {
+      if (p.visible === false) continue;
+      if (!overlap(this.rect(), p.rect)) continue;
+
+      if (this.vel_y > 0) {
+        if (p instanceof FallingPlatform) p.trigger();
+        this.y = p.rect.y - this.h;
+        this.vel_y = 0;
+        grounded = true;
+
+        if (p instanceof MovingPlatform) this.x += p.move_x;
+        if (p instanceof ConveyorBelt) this.x += p.speed;
+        if (p instanceof TrickPlatform) {
+          this.x += p.move_x;
+          p.check_trigger(this);
+        }
+      } else if (this.vel_y < 0) {
+        this.y = p.rect.y + p.rect.h;
+        this.vel_y = 0;
+      }
+    }
+
+    for (const b of invisible_blocks) {
+      if (!overlap(this.rect(), b.rect)) continue;
+      if (this.vel_y > 0) {
+        this.y = b.rect.y - this.h;
+        this.vel_y = 0;
+        grounded = true;
+      } else if (this.vel_y < 0) {
+        this.y = b.rect.y + b.rect.h;
+        this.vel_y = 0;
+        spawn_particles(this.centerx, this.top, 8, WHITE, 3);
+      }
+    }
+
+    return grounded;
+  }
+
+  die() {
+    if (this.alive) {
+      camera.shake = 20;
+      spawn_particles(this.centerx, this.centery, 50, RED, 8);
+      spawn_particles(this.centerx, this.centery, 20, GOLD, 5);
+      this.alive = false;
+      death_count += 1;
+      if (!this.is_doomed) narrator_text = choice(TAUNTS);
+      else narrator_text = "I told you to slow down.";
+      respawn_timer = 700;
+    }
+  }
+
+  actual_respawn() {
+    this.respawn();
+    for (const p of platforms) {
+      if (p instanceof FallingPlatform) p.reset();
+      if (p instanceof TrickPlatform) p.reset();
+    }
+    for (const f of falling_spikes) f.reset();
+  }
+
+  draw(camera) {
+    const r = camera.applyRect(this.rect());
+    ctx.fillStyle = css(this.color);
+    ctx.fillRect(r.x, r.y, r.w, r.h);
+  }
+}
+
+/* ============================ BLOCKS & OBJECTS ============================ */
+class Block {
+  constructor(x, y, w, h, color) {
+    this.rect = { x: x, y: y, w: w, h: h };
+    this.color = color || GRAY;
+    this.visible = true;
+    this.alpha = 255;
+  }
+  update() {}
+  drawSelf(r) {
+    ctx.fillStyle = css(this.color);
+    ctx.fillRect(r.x, r.y, r.w, r.h);
+    ctx.strokeStyle = css([200, 200, 200]);
+    ctx.lineWidth = 2;
+    ctx.strokeRect(r.x + 1, r.y + 1, r.w - 2, r.h - 2);
+  }
+  draw(camera) {
+    const r = camera.applyRect(this.rect);
+    const prev = ctx.globalAlpha;
+    if (this.alpha < 255) ctx.globalAlpha = this.alpha / 255;
+    this.drawSelf(r);
+    ctx.globalAlpha = prev;
+  }
+}
+
+class TutorialSign {
+  constructor(x, y, text) {
+    this.rect = { x: x, y: y, w: 1, h: 1 };
+    this.text = text;
+  }
+  draw(camera) {
+    const p = camera.applyRect(this.rect);
+    drawText(this.text, p.x, p.y, font, GOLD);
+  }
+}
+
+class TrollButton {
+  constructor(x, y) {
+    this.rect = { x: x, y: y, w: 40, h: 10 };
+  }
+  draw(camera) {
+    const r = camera.applyRect(this.rect);
+    fillRect(r.x, r.y, r.w, r.h, BUTTON_COLOR);
+    strokeRect(r.x + 0.5, r.y + 0.5, r.w - 1, r.h - 1, WHITE, 1);
+    const w = textWidth("Push?", font);
+    drawText("Push?", r.x + r.w / 2 - w / 2, r.y - 30, font, WHITE);
+  }
+}
+
+class Spring extends Block {
+  constructor(x, y, w, h) {
+    super(x, y, w, h, SPRING_COLOR);
+  }
+  drawSelf(r) {
+    super.drawSelf(r);
+    ctx.strokeStyle = css(WHITE);
+    ctx.lineWidth = 4;
+    ctx.beginPath();
+    ctx.moveTo(r.x, r.y + 2);
+    ctx.lineTo(r.x + r.w, r.y + 2);
+    ctx.stroke();
+  }
+}
+
+class Turret extends Block {
+  constructor(x, y, facing_right) {
+    super(x, y, 40, 40, TURRET_COLOR);
+    this.facing_right = (facing_right === undefined) ? true : facing_right;
+    this.timer = randInt(0, 200);
+  }
+  update() {
+    this.timer += 1;
+    if (this.timer >= 240) {
+      this.timer = 0;
+      const bx = this.facing_right ? this.rect.x + this.rect.w : this.rect.x - 10;
+      const speed = this.facing_right ? 5 : -5;
+      bullets.push(new Bullet(bx, this.rect.y + this.rect.h / 2, speed));
+    }
+  }
+  drawSelf(r) {
+    super.drawSelf(r);
+    ctx.fillStyle = css(BLACK);
+    if (this.facing_right) ctx.fillRect(r.x + 30, r.y + 10, 10, 20);
+    else ctx.fillRect(r.x, r.y + 10, 10, 20);
+  }
+}
+
+class RisingSaw {
+  constructor(x, y) {
+    this.radius = 25;
+    this.center_x = x;
+    this.base_y = y;
+    this.angle = 0;
+    this.state = "WAIT";
+    this.timer = randInt(0, 120);
+    this.y_offset = 50;
+  }
+  get center_y() { return this.base_y + this.y_offset + 25; }
+  get rect() {
+    return { x: this.center_x - 25, y: this.center_y - 25, w: 50, h: 50 };
+  }
+  hitsCircle(r, otherRadius) {
+    const dx = (r.x + r.w / 2) - this.center_x;
+    const dy = (r.y + r.h / 2) - this.center_y;
+    const d2 = dx * dx + dy * dy;
+    const rr = this.radius + otherRadius;
+    return d2 <= rr * rr;
+  }
+  update() {
+    if (this.state === "WAIT") {
+      this.timer += 1;
+      if (this.timer > 180) { this.state = "WARN"; this.timer = 0; }
+    } else if (this.state === "WARN") {
+      this.timer += 1;
+      if (this.timer > 60) this.state = "RISE";
+    } else if (this.state === "RISE") {
+      this.y_offset -= 5;
+      if (this.y_offset <= -20) { this.y_offset = -20; this.state = "ACTIVE"; this.timer = 0; }
+    } else if (this.state === "ACTIVE") {
+      this.timer += 1;
+      if (this.timer > 60) this.state = "LOWER";
+    } else if (this.state === "LOWER") {
+      this.y_offset += 2;
+      if (this.y_offset >= 50) {
+        this.y_offset = 50;
+        this.state = "WAIT";
+        this.timer = randInt(-60, 0);
+      }
+    }
+
+    if (this.state !== "WAIT") this.angle = (this.angle - 15) % 360;
+  }
+  drawWarning(camera) {
+    if (this.state === "WARN") {
+      if (Math.floor(ticks() / 100) % 2 === 0) {
+        const r = camera.applyRect({ x: this.center_x - 25, y: this.base_y, w: 50, h: 10 });
+        ctx.fillStyle = css([255, 0, 0]);
+        ctx.fillRect(r.x, r.y, r.w, r.h);
+      }
+    }
+  }
+  draw(camera) {
+    const c = camera.applyCenter(this.center_x, this.center_y);
+    ctx.save();
+    ctx.translate(c.x, c.y);
+    if (this.state !== "WAIT") ctx.rotate((this.angle * Math.PI) / 180 * -1);
+    ctx.beginPath();
+    ctx.arc(0, 0, 25, 0, Math.PI * 2);
+    ctx.fillStyle = css(SAW_COLOR);
+    ctx.fill();
+    ctx.lineWidth = 2;
+    ctx.strokeStyle = css(BLACK);
+    ctx.stroke();
+    for (let i = 0; i < 360; i += 45) {
+      const rad = (i * Math.PI) / 180;
+      ctx.beginPath();
+      ctx.moveTo(0, 0);
+      ctx.lineTo(Math.cos(rad) * 25, Math.sin(rad) * 25);
+      ctx.lineWidth = 2;
+      ctx.strokeStyle = css(BLACK);
+      ctx.stroke();
+    }
+    ctx.beginPath();
+    ctx.arc(0, 0, 5, 0, Math.PI * 2);
+    ctx.fillStyle = css(WHITE);
+    ctx.fill();
+    ctx.restore();
+  }
+}
+
+class Bullet {
+  constructor(x, y, speed) {
+    this.rect = { x: x - 5, y: y - 5, w: 10, h: 10 };
+    this.speed = speed;
+    this.life = 200;
+    this.dead = false;
+  }
+  update() {
+    this.rect.x += this.speed;
+    this.life -= 1;
+    if (this.life <= 0) this.dead = true;
+  }
+  draw(camera) {
+    const r = camera.applyRect(this.rect);
+    fillRect(r.x, r.y, r.w, r.h, RED);
+  }
+}
+
+class InvisibleBlock {
+  constructor(x, y, w, h) {
+    this.rect = { x: x, y: y, w: w, h: h };
+    this.visible = true;
+    this.alpha = 0;
+    this.timer = randInt(0, 100);
+  }
+  update() {
+    this.timer += 1;
+    if (this.timer % 150 === 0) this.alpha = 100;
+    else if (this.timer % 150 === 5) this.alpha = 0;
+  }
+  draw(camera) {
+    if (this.alpha <= 0) return;
+    const r = camera.applyRect(this.rect);
+    ctx.globalAlpha = this.alpha / 255;
+    fillRect(r.x, r.y, r.w, r.h, WHITE);
+    ctx.globalAlpha = 1;
+  }
+}
+
+class MovingPlatform extends Block {
+  constructor(x, y, w, h, dist, speed) {
+    super(x, y, w, h, LIGHT_GRAY);
+    this.start_x = x;
+    this.dist = dist;
+    this.speed = speed;
+    this.direction = 1;
+    this.move_x = 0;
+    this.offset = 0;
+  }
+  update() {
+    this.move_x = this.speed * this.direction;
+    this.rect.x += this.move_x;
+    if (this.rect.x > this.start_x + this.dist) this.direction = -1;
+    else if (this.rect.x < this.start_x) this.direction = 1;
+  }
+}
+
+class BlinkMovingPlatform extends MovingPlatform {
+  constructor(x, y, w, h, dist, speed, blink_offset) {
+    super(x, y, w, h, dist, speed);
+    this.color = BLINK_COLOR;
+    this.visible = true;
+    this.timer = blink_offset;
+  }
+  update() {
+    super.update();
+    this.timer += 1;
+    if (Math.floor(this.timer / 120) % 2 === 0) { this.visible = true; this.alpha = 255; }
+    else { this.visible = false; this.alpha = 50; }
+  }
+  drawSelf(r) {
+    ctx.fillStyle = css(BLINK_COLOR);
+    ctx.fillRect(r.x, r.y, r.w, r.h);
+    ctx.strokeStyle = css([255, 255, 255]);
+    ctx.lineWidth = 2;
+    ctx.strokeRect(r.x + 1, r.y + 1, r.w - 2, r.h - 2);
+  }
+}
+
+class TrickPlatform extends Block {
+  constructor(x, y, w, h) {
+    super(x, y, w, h, TRICK_GRAY);
+    this.start_x = x;
+    this.triggered = false;
+    this.move_x = 0;
+    this.moved_amount = 0;
+    this.max_move = 150;
+  }
+  check_trigger(player) {
+    if (!this.triggered) {
+      const dx = Math.abs(player.centerx - (this.rect.x + this.rect.w / 2));
+      const dy = player.bottom - this.rect.y;
+      if (dx < 80 && -100 < dy && dy < 10) this.triggered = true;
+    }
+  }
+  update() {
+    if (this.triggered) {
+      if (this.moved_amount < this.max_move) {
+        this.move_x = 10;
+        this.rect.x += this.move_x;
+        this.moved_amount += this.move_x;
+      } else {
+        this.move_x = 0;
+      }
+    }
+  }
+  reset() {
+    this.rect.x = this.start_x;
+    this.triggered = false;
+    this.move_x = 0;
+    this.moved_amount = 0;
+  }
+}
+
+class ConveyorBelt extends Block {
+  constructor(x, y, w, h, speed) {
+    super(x, y, w, h, CONVEYOR_COLOR);
+    this.speed = speed;
+  }
+  drawSelf(r) {
+    super.drawSelf(r);
+    ctx.strokeStyle = css(this.speed > 0 ? WHITE : RED);
+    ctx.lineWidth = 2;
+    for (let i = 0; i < r.w; i += 20) {
+      ctx.beginPath();
+      ctx.moveTo(r.x + i, r.y + r.h / 2);
+      ctx.lineTo(r.x + i + 10, r.y + r.h / 2);
+      ctx.stroke();
+    }
+  }
+}
+
+class BlinkBlock extends Block {
+  constructor(x, y, w, h, offset) {
+    super(x, y, w, h, BLINK_COLOR);
+    this.visible = true;
+    this.timer = offset || 0;
+  }
+  update() {
+    this.timer += 1;
+    if (Math.floor(this.timer / 150) % 2 === 0) { this.visible = true; this.alpha = 255; }
+    else { this.visible = false; this.alpha = 50; }
+  }
+}
+
+class FallingPlatform extends Block {
+  constructor(x, y, w, h) {
+    super(x, y, w, h, DARK_GRAY);
+    this.start_y = y;
+    this.is_falling = false;
+    this.fall_timer = 0;
+    this.vy = 0;
+  }
+  trigger() {
+    if (!this.is_falling) {
+      this.is_falling = true;
+      this.fall_timer = 10;
+    }
+  }
+  update() {
+    if (this.is_falling) {
+      if (this.fall_timer > 0) {
+        this.fall_timer -= 1;
+        this.rect.x += randInt(-2, 2);
+      } else {
+        this.vy += 1;
+        this.rect.y += this.vy;
+      }
+    }
+  }
+  reset() {
+    this.rect.y = this.start_y;
+    this.is_falling = false;
+    this.vy = 0;
+  }
+  drawSelf(r) {
+    super.drawSelf(r);
+    ctx.strokeStyle = css(BLACK);
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.moveTo(r.x + 5, r.y + 0);
+    ctx.lineTo(r.x + r.w - 5, r.y + 5);
+    ctx.stroke();
+  }
+}
+
+class Checkpoint {
+  constructor(x, y) {
+    this.rect = { x: x, y: y, w: 20, h: 50 };
+    this.active = false;
+  }
+  update(player) {
+    if (!this.active && overlap(this.rect, player.rect())) {
+      this.active = true;
+      player.checkpoint_pos = [this.rect.x, this.rect.y - 10];
+      spawn_particles(this.rect.x + this.rect.w / 2, this.rect.y, 20, GOLD, 6);
+    }
+  }
+  draw(camera) {
+    const r = camera.applyRect(this.rect);
+    fillRect(r.x, r.y, r.w, r.h, GRAY);
+    fillRect(r.x, r.y, 4, 50, WHITE);
+    fillRect(r.x + 4, r.y + 5, 16, 12, GOLD);
+    ctx.beginPath();
+    ctx.arc(r.x + 10, r.y + 35, 4, 0, Math.PI * 2);
+    ctx.fillStyle = css(this.active ? GREEN : BLACK);
+    ctx.fill();
+  }
+}
+
+/* ============================ HAZARDS ============================ */
+class Spike {
+  constructor(x, y) {
+    this.rect = { x: x, y: y, w: 30, h: 30 };
+    this.upward = true;
+  }
+  hitsRect(r) {
+    return triangleRect(
+      this.rect.x, this.rect.y + 30,
+      this.rect.x + 15, this.rect.y,
+      this.rect.x + 30, this.rect.y + 30, r);
+  }
+  draw(camera) {
+    const r = camera.applyRect(this.rect);
+    ctx.beginPath();
+    ctx.moveTo(r.x, r.y + 30);
+    ctx.lineTo(r.x + 15, r.y);
+    ctx.lineTo(r.x + 30, r.y + 30);
+    ctx.closePath();
+    ctx.fillStyle = css(RED);
+    ctx.fill();
+    ctx.lineWidth = 2;
+    ctx.strokeStyle = css(BLACK);
+    ctx.stroke();
+  }
+}
+
+class FallingSpike {
+  constructor(x, y) {
+    this.rect = { x: x, y: y, w: 30, h: 30 };
+    this.start_x = x;
+    this.start_y = y;
+    this.state = "IDLE";
+    this.timer = 0;
+    this.vy = 0;
+  }
+  hitsRect(r) {
+    return triangleRect(
+      this.rect.x, this.rect.y,
+      this.rect.x + 30, this.rect.y,
+      this.rect.x + 15, this.rect.y + 30, r);
+  }
+  update(player) {
+    if (this.state === "IDLE") {
+      const pcx = player.centerx;
+      const scx = this.rect.x + this.rect.w / 2;
+      if (Math.abs(pcx - scx) < 40 &&
+          player.top >= this.rect.y + this.rect.h &&
+          player.top < this.rect.y + this.rect.h + 400) {
+        this.state = "SHAKE";
+        this.timer = 30;
+      }
+    } else if (this.state === "SHAKE") {
+      this.timer -= 1;
+      this.rect.x = this.start_x + randInt(-2, 2);
+      if (this.timer <= 0) this.state = "FALL";
+    } else if (this.state === "FALL") {
+      this.vy += 1;
+      if (this.vy > 15) this.vy = 15;
+      this.rect.y += trunc(this.vy);
+    }
+  }
+  reset() {
+    this.rect.x = this.start_x;
+    this.rect.y = this.start_y;
+    this.state = "IDLE";
+    this.vy = 0;
+  }
+  draw(camera) {
+    const r = camera.applyRect(this.rect);
+    ctx.beginPath();
+    ctx.moveTo(r.x, r.y);
+    ctx.lineTo(r.x + 30, r.y);
+    ctx.lineTo(r.x + 15, r.y + 30);
+    ctx.closePath();
+    ctx.fillStyle = css(RED);
+    ctx.fill();
+    ctx.lineWidth = 2;
+    ctx.strokeStyle = css(BLACK);
+    ctx.stroke();
+  }
+}
+
+class Portal {
+  constructor(x, y) {
+    this.rect = { x: x, y: y, w: 50, h: 80 };
+    this.color = [50, 200, 100];
+  }
+  update() {
+    this.color = [50, randInt(150, 255), 100];
+  }
+  draw(camera) {
+    const r = camera.applyRect(this.rect);
+    fillRect(r.x, r.y, r.w, r.h, this.color);
+  }
+}
+
+/* ============================ LEVEL GENERATOR ============================ */
+function build_level(mode) {
+  mode = mode || "MAIN";
+  current_mode = mode;
+
+  platforms.length = 0;
+  hazards.length = 0;
+  checkpoints.length = 0;
+  portals.length = 0;
+  invisible_blocks.length = 0;
+  turrets.length = 0;
+  bullets.length = 0;
+  springs.length = 0;
+  saws.length = 0;
+  falling_spikes.length = 0;
+  troll_buttons.length = 0;
+  tutorial_signs.length = 0;
+
+  respawn_timer = 0;
+  player.vel_x = 0;
+  player.vel_y = 0;
+  player.alive = true;
+  player.is_doomed = false;
+  player.color = BLUE;
+
+  if (mode === "TUTORIAL") {
+    /* --- BUILD EXPANDED TUTORIAL --- */
+    let cx = 100;
+    let cy = 400;
+
+    /* 1. BASICS */
+    platforms.push(new Block(cx, cy, 300, 40));
+    tutorial_signs.push(new TutorialSign(cx + 20, cy - 80, "Look Top-Left for Narrator messages. Top right for death count. ESC to return to main menu at any time (You will lose all of your progress)."));
+    tutorial_signs.push(new TutorialSign(cx + 20, cy - 50, "WASD or Arrows to Move."));
+    cx += 350;
+    platforms.push(new Block(cx, cy, 200, 40));
+    tutorial_signs.push(new TutorialSign(cx + 20, cy - 50, "SPACE/W/UP to Jump."));
+    cx += 250;
+    platforms.push(new Block(cx, cy, 100, 40));
+    tutorial_signs.push(new TutorialSign(cx, cy - 50, "   Shift/Z/K to Dash."));
+    cx += 250;
+
+    /* 2. CHECKPOINT & SPIKES */
+    platforms.push(new Block(cx, cy, 200, 40));
+    checkpoints.push(new Checkpoint(cx + 100, cy - 50));
+    cx += 200;
+    platforms.push(new Block(cx, cy, 400, 40));
+    hazards.push(new Spike(cx + 150, cy));
+    tutorial_signs.push(new TutorialSign(cx, cy - 50, "Red Spikes are deadly."));
+    cx += 450;
+
+    /* 3. SPRINGS */
+    platforms.push(new Block(cx, cy, 100, 40));
+    springs.push(new Spring(cx + 20, cy, 60, 20));
+    tutorial_signs.push(new TutorialSign(cx - 50, cy - 50, "Springs: Bounce High."));
+    platforms.push(new Block(cx + 100, cy - 200, 200, 40));
+    cx += 300;
+    cy -= 200;
+
+    /* 4. CONVEYORS */
+    platforms.push(new Block(cx, cy, 100, 40));
+    cx += 100;
+    platforms.push(new ConveyorBelt(cx, cy, 300, 40, -5)); /* Pushes left */
+    tutorial_signs.push(new TutorialSign(cx + 20, cy - 50, "Conveyors move you."));
+    cx += 350;
+
+    /* 5. TURRETS */
+    platforms.push(new Block(cx, cy, 400, 40));
+    turrets.push(new Turret(cx + 350, cy - 50, false));
+    tutorial_signs.push(new TutorialSign(cx, cy - 50, "Turrets shoot. Jump over the bullets."));
+    platforms.push(new Block(cx - 50, cy - 100, 40, 100)); /* Wall to block bullets */
+    cx += 450;
+
+    /* Checkpoint before tricky stuff */
+    platforms.push(new Block(cx, cy, 200, 40));
+    checkpoints.push(new Checkpoint(cx + 100, cy - 50));
+    cx += 250;
+
+    /* 6. FALLING PLATFORMS */
+    platforms.push(new Block(cx, cy, 50, 40));
+    cx += 50;
+    for (let i = 0; i < 3; i++) {
+      platforms.push(new FallingPlatform(cx, cy, 60, 40));
+      cx += 70;
+    }
+    tutorial_signs.push(new TutorialSign(cx - 200, cy - 80, "Grey blocks fall immediately."));
+    platforms.push(new Block(cx, cy, 100, 40));
+    cx += 150;
+
+    /* 7. FALLING SPIKES */
+    platforms.push(new Block(cx, cy, 300, 40));
+    falling_spikes.push(new FallingSpike(cx + 150, cy - 200));
+    tutorial_signs.push(new TutorialSign(cx + 20, cy - 50, "Watch for shaking spikes!"));
+    cx += 350;
+
+    /* 8. SAWS */
+    platforms.push(new Block(cx, cy, 200, 40));
+    {
+      const s = new RisingSaw(cx + 100, cy);
+      s.state = "ACTIVE";
+      s.y_offset = -20; /* Static up */
+      saws.push(s);
+    }
+    tutorial_signs.push(new TutorialSign(cx, cy - 50, "Saws are instant death."));
+    cx += 250;
+
+    /* 9. BLINK BLOCKS */
+    platforms.push(new Block(cx, cy, 100, 40));
+    cx += 120;
+    platforms.push(new BlinkBlock(cx, cy, 60, 40, 0));
+    tutorial_signs.push(new TutorialSign(cx - 50, cy - 50, "Blink blocks vanish."));
+    cx += 120;
+    platforms.push(new Block(cx, cy, 100, 40));
+    cx += 150;
+
+    /* 10. TRICK PLATFORMS */
+    platforms.push(new Block(cx, cy, 100, 40));
+    cx += 100;
+    platforms.push(new TrickPlatform(cx, cy, 80, 40));
+    tutorial_signs.push(new TutorialSign(cx - 50, cy - 80, "Trick Blocks run away."));
+    cx += 200;
+    platforms.push(new Block(cx, cy, 100, 40));
+    cx += 150;
+
+    /* 11. INVISIBLE BLOCKS */
+    platforms.push(new Block(cx, cy, 50, 40));
+    invisible_blocks.push(new InvisibleBlock(cx + 100, cy - 50, 50, 20));
+    tutorial_signs.push(new TutorialSign(cx, cy - 50, "Invisible blocks are solid."));
+    cx += 250;
+    platforms.push(new Block(cx, cy, 200, 40));
+
+    /* END */
+    portals.push(new Portal(cx + 75, cy - 80));
+    tutorial_signs.push(new TutorialSign(cx, cy - 80, "You are ready."));
+
+    /* Reset Player Pos for Tutorial */
+    player.setTopLeft(100, 350);
+    player.start_pos = [100, 350];
+    player.checkpoint_pos = [100, 350];
+
+  } else {
+    /* --- BUILD MAIN LEVEL --- */
+    let cx = 0;
+    let cy = 14000;
+
+    /* Reset Player Pos for Main */
+    player.setTopLeft(50, 14000);
+    player.start_pos = [50, 14000];
+    player.checkpoint_pos = [50, 14000];
+
+    platforms.push(new Block(cx, cy, 400, 40));
+    cx += 400;
+
+    /* Section 1: Conveyor Basics (with Saws) */
+    platforms.push(new Block(cx, cy, 100, 40));
+    cx += 150;
+    for (let i = 0; i < 3; i++) {
+      platforms.push(new ConveyorBelt(cx, cy, 150, 40, -4));
+      saws.push(new RisingSaw(cx + 75, cy));
+      cx += 200;
+    }
+
+    platforms.push(new Block(cx, cy, 200, 40));
+    cx += 200;
+
+    /* Section 2: Turret Introduction + 1 TRICK */
+    platforms.push(new Block(cx, cy, 100, 40));
+    cx += 100;
+    for (let i = 0; i < 3; i++) {
+      if (i === 2) platforms.push(new TrickPlatform(cx, cy, 80, 40));
+      else platforms.push(new Block(cx, cy, 80, 40));
+
+      if (i === 1) turrets.push(new Turret(cx + 400, cy - 40, false));
+      cx += 180;
+    }
+
+    /* CHECKPOINT 1 */
+    platforms.push(new Block(cx, cy, 200, 40));
+    checkpoints.push(new Checkpoint(cx + 100, cy - 50));
+    cx += 200;
+
+    /* Section 3: Vertical Spring Climb */
+    platforms.push(new Block(cx, cy, 100, 40));
+    cx += 150;
+    for (let i = 0; i < 6; i++) {
+      springs.push(new Spring(cx, cy, 60, 30));
+      hazards.push(new Spike(cx + 15, cy - 250));
+      cx += 150;
+      cy -= 120;
+    }
+
+    platforms.push(new Block(cx, cy, 200, 40));
+    cx += 200;
+
+    /* Section 4: The Long Dash (Mixed Saws, Turrets, Tricks + FALLING SPIKES) */
+    for (let i = 0; i < 5; i++) {
+      if (i === 3) platforms.push(new TrickPlatform(cx, cy, 100, 40));
+      else platforms.push(new Block(cx, cy, 100, 40));
+
+      if (i === 1 || i === 3) {
+        platforms.push(new Block(cx, cy - 200, 100, 20));
+        falling_spikes.push(new FallingSpike(cx + 35, cy - 180));
+      }
+
+      if (i === 1 || i === 3) turrets.push(new Turret(cx + 300, cy - 80, false));
+
+      if (i !== 3) saws.push(new RisingSaw(cx + 50, cy));
+
+      cx += 350;
+    }
+
+    platforms.push(new Block(cx, cy, 200, 40));
+    checkpoints.push(new Checkpoint(cx + 100, cy - 50));
+    cx += 200;
+
+    /* Section 5: Falling Platforms */
+    for (let i = 0; i < 8; i++) {
+      platforms.push(new FallingPlatform(cx, cy, 60, 40));
+      hazards.push(new Spike(cx + 15, cy + 300));
+      cx += 100;
+    }
+
+    /* Section 6: Blink Block Matrix */
+    cx += 100;
+    for (let i = 0; i < 10; i++) {
+      const offset = (i % 2 === 0) ? 0 : 75;
+      platforms.push(new BlinkBlock(cx, cy, 50, 40, offset));
+      cx += 90;
+    }
+
+    platforms.push(new Block(cx, cy, 200, 40));
+    checkpoints.push(new Checkpoint(cx + 100, cy - 50));
+    cx += 200;
+
+    /* Section 7: The Final Gauntlet */
+    for (let i = 0; i < 5; i++) {
+      if (i === 2) {
+        platforms.push(new TrickPlatform(cx, cy, 120, 40));
+      } else {
+        platforms.push(new ConveyorBelt(cx, cy, 120, 40, 5));
+        saws.push(new RisingSaw(cx + 60, cy));
+      }
+
+      if (i === 1 || i === 3) turrets.push(new Turret(cx, cy - 150, true));
+
+      if (i === 2 || i === 4) {
+        platforms.push(new Block(cx + 50, cy - 250, 40, 20));
+        falling_spikes.push(new FallingSpike(cx + 55, cy - 230));
+      }
+
+      springs.push(new Spring(cx + 150, cy - 50, 40, 20));
+
+      cx += 300;
+    }
+
+    platforms.push(new Block(cx, cy, 200, 40));
+    checkpoints.push(new Checkpoint(cx + 100, cy - 50));
+    cx += 200;
+
+    /* Section 8: The "Squeeze" Tunnel */
+    for (let i = 0; i < 6; i++) {
+      platforms.push(new Block(cx, cy, 150, 40));
+      platforms.push(new Block(cx, cy - 120, 150, 40));
+      saws.push(new RisingSaw(cx + 75, cy));
+      falling_spikes.push(new FallingSpike(cx + 75, cy - 120));
+      cx += 180;
+    }
+
+    platforms.push(new Block(cx, cy, 200, 40));
+    cx += 200;
+
+    /* Section 9: Sky Islands */
+    platforms.push(new Block(cx, cy, 100, 40));
+    cx += 150;
+
+    for (let i = 0; i < 5; i++) {
+      platforms.push(new MovingPlatform(cx, cy, 60, 20, 150, 2));
+      platforms.push(new Block(cx + 75, cy - 300, 20, 20));
+      falling_spikes.push(new FallingSpike(cx + 75, cy - 280));
+      cx += 250;
+      cy -= 50;
+    }
+
+    platforms.push(new Block(cx, cy, 200, 40));
+    checkpoints.push(new Checkpoint(cx + 100, cy - 50));
+    cx += 200;
+
+    /* Section 10: The Retro-Treadmill */
+    for (let i = 0; i < 5; i++) {
+      platforms.push(new ConveyorBelt(cx, cy, 200, 40, -6));
+      turrets.push(new Turret(cx + 300, cy - 60, false));
+      saws.push(new RisingSaw(cx + 100, cy));
+      cx += 250;
+    }
+
+    platforms.push(new Block(cx, cy, 200, 40));
+    checkpoints.push(new Checkpoint(cx + 100, cy - 50));
+    cx += 300;
+
+    /* Section 11: The Saw Tower */
+    platforms.push(new Block(cx, cy, 100, 40));
+    cx += 50;
+    for (let i = 0; i < 8; i++) {
+      platforms.push(new Block(cx, cy, 80, 30));
+      saws.push(new RisingSaw(cx + 40, cy - 50));
+      if (i % 2 === 0) cx += 100;
+      else cx -= 100;
+      cy -= 100;
+    }
+
+    cy -= 20;
+    cx += 160;
+
+    platforms.push(new Block(cx, cy, 200, 40));
+    cx += 200;
+
+    /* Section 12: The Dash Gauntlet */
+    for (let i = 0; i < 4; i++) {
+      platforms.push(new Block(cx, cy, 50, 40));
+      falling_spikes.push(new FallingSpike(cx + 100, cy - 200));
+      cx += 250;
+    }
+
+    platforms.push(new Block(cx, cy, 200, 40));
+    checkpoints.push(new Checkpoint(cx + 100, cy - 50));
+    cx += 200;
+
+    /* Section 13: The Kill Box */
+    for (let i = 0; i < 6; i++) {
+      platforms.push(new ConveyorBelt(cx, cy, 150, 40, -8));
+      platforms.push(new Block(cx, cy - 150, 150, 20));
+      turrets.push(new Turret(cx + 400, cy - 40, false));
+      cx += 180;
+    }
+
+    platforms.push(new Block(cx, cy, 200, 40));
+    cx += 200;
+
+    /* Section 14: The Precision Drop */
+    platforms.push(new Block(cx, cy, 100, 40));
+    cx += 200;
+    platforms.push(new Block(cx, cy + 600, 200, 40));
+
+    for (let i = 0; i < 10; i++) {
+      hazards.push(new Spike(cx - 80, cy + (i * 60)));
+      hazards.push(new Spike(cx + 180, cy + (i * 60)));
+      if (i % 3 === 0) platforms.push(new BlinkBlock(cx + 20, cy + (i * 60), 60, 20, i * 50));
+    }
+
+    cy += 600;
+    cx += 200;
+
+    platforms.push(new Block(cx, cy, 200, 40));
+
+    /* Section 15: The Final Exam */
+    checkpoints.push(new Checkpoint(cx + 100, cy - 50));
+    cx += 200;
+
+    for (let i = 0; i < 8; i++) {
+      platforms.push(new BlinkBlock(cx, cy, 100, 40, -i * 30));
+
+      if (i === 3) invisible_blocks.push(new InvisibleBlock(cx + 50, cy - 100, 50, 20));
+
+      saws.push(new RisingSaw(cx + 50, cy));
+
+      if (i % 2 === 0) falling_spikes.push(new FallingSpike(cx + 50, cy - 250));
+
+      cx += 150;
+    }
+
+    platforms.push(new Block(cx, cy, 200, 40));
+    checkpoints.push(new Checkpoint(cx + 100, cy - 50));
+    cx += 300;
+
+    /* Section 16: The Meat Grinder */
+    platforms.push(new MovingPlatform(cx, cy, 100, 20, 1200, 3));
+
+    for (let i = 0; i < 8; i++) {
+      const saw_y = (i % 2 === 0) ? cy - 40 : cy - 90;
+      const s = new RisingSaw(cx + 150 + (i * 140), saw_y);
+      s.base_y = saw_y;
+      s.y_offset = 0;
+      s.state = "ACTIVE";
+      saws.push(s);
+    }
+
+    cx += 1300;
+    platforms.push(new Block(cx, cy, 200, 40));
+    cx += 200;
+
+    /* Section 17: The Ascension */
+    platforms.push(new Block(cx, cy, 100, 40));
+    cx += 50;
+
+    for (let i = 0; i < 10; i++) {
+      platforms.push(new Block(cx, cy, 50, 20));
+      if (i % 2 === 0) turrets.push(new Turret(cx - 300, cy - 50, true));
+      else turrets.push(new Turret(cx + 300, cy - 50, false));
+      cx += (i % 2 === 0) ? 100 : -100;
+      cy -= 110;
+    }
+
+    cx += 120;
+
+    platforms.push(new Block(cx, cy, 200, 40));
+    checkpoints.push(new Checkpoint(cx + 100, cy - 50));
+    cx += 200;
+
+    /* Section 18: The Gauntlet of Despair */
+    for (let i = 0; i < 8; i++) {
+      platforms.push(new FallingPlatform(cx, cy, 50, 20));
+
+      if (i % 2 === 0) turrets.push(new Turret(cx + 400, cy - 50, false));
+
+      const s = new RisingSaw(cx + 80, cy + 50);
+      s.state = "ACTIVE";
+      saws.push(s);
+
+      cx += 160;
+    }
+
+    platforms.push(new Block(cx, cy, 200, 40));
+    checkpoints.push(new Checkpoint(cx + 100, cy - 50));
+    cx += 200;
+
+    /* Section 19: The Inverse Climb */
+    for (let i = 0; i < 5; i++) {
+      springs.push(new Spring(cx, cy, 60, 20));
+      hazards.push(new Spike(cx - 50, cy - 100));
+      hazards.push(new Spike(cx + 110, cy - 100));
+      falling_spikes.push(new FallingSpike(cx + 15, cy - 300));
+      cx += 150;
+      cy -= 200;
+    }
+
+    platforms.push(new Block(cx, cy, 200, 40));
+    checkpoints.push(new Checkpoint(cx + 100, cy - 50));
+    cx += 200;
+
+    /* Section 20: The Quantum Leap */
+    platforms.push(new Block(cx, cy, 100, 40));
+    cx += 100;
+
+    for (let i = 0; i < 3; i++) {
+      platforms.push(new BlinkMovingPlatform(cx, cy, 80, 20, 200, 3, i * 60));
+      cx += 280;
+    }
+
+    platforms.push(new Block(cx, cy, 200, 40));
+    checkpoints.push(new Checkpoint(cx + 100, cy - 50));
+    cx += 200;
+
+    /* Section 21: The Aerial Acrobatics */
+    for (let i = 0; i < 5; i++) {
+      springs.push(new Spring(cx, cy, 40, 20));
+      if (i % 2 !== 0) turrets.push(new Turret(cx, cy + 200, (i % 4 === 1)));
+      cx += 200;
+      cy -= 50;
+    }
+
+    platforms.push(new Block(cx, cy, 200, 40));
+    checkpoints.push(new Checkpoint(cx + 100, cy - 50));
+    cx += 200;
+
+    /* Section 22: The Compactor */
+    platforms.push(new ConveyorBelt(cx, cy, 800, 40, -9));
+
+    for (let i = 0; i < 8; i++) {
+      falling_spikes.push(new FallingSpike(cx + 100 + (i * 100), cy - 250));
+    }
+
+    cx += 800;
+    platforms.push(new Block(cx, cy, 200, 40));
+    cx += 200;
+
+    /* Section 23: The Final Climb */
+    for (let i = 0; i < 8; i++) {
+      platforms.push(new Block(cx, cy, 40, 40));
+      if (i % 2 === 0) {
+        invisible_blocks.push(new InvisibleBlock(cx + 100, cy - 50, 40, 20));
+        cx += 200;
+      } else {
+        cx += 120;
+      }
+      cy -= 100;
+    }
+
+    platforms.push(new Block(cx, cy, 200, 40));
+    checkpoints.push(new Checkpoint(cx + 100, cy - 50));
+    cx += 300;
+
+    /* Section 24: The Rhythm Section */
+    for (let i = 0; i < 6; i++) {
+      platforms.push(new BlinkBlock(cx, cy - 50, 60, 20, i * 40));
+      platforms.push(new Block(cx + 80, cy + 50, 60, 20));
+      const s = new RisingSaw(cx + 110, cy + 50);
+      s.state = "ACTIVE";
+      saws.push(s);
+      cx += 180;
+    }
+
+    platforms.push(new Block(cx, cy, 200, 40));
+    cx += 200;
+
+    /* Section 25: The Bullet Hell Hallway */
+    platforms.push(new Block(cx, cy, 1200, 40));
+
+    for (let i = 0; i < 6; i++) {
+      platforms.push(new Block(cx + 200 + (i * 150), cy - 200, 40, 40));
+      turrets.push(new Turret(cx + (i * 200), cy - 100, true));
+      turrets.push(new Turret(cx + 300 + (i * 200), cy - 50, false));
+      platforms.push(new Block(cx + 100 + (i * 200), cy - 60, 30, 60));
+    }
+
+    cx += 1200;
+
+    platforms.push(new Block(cx, cy, 200, 40));
+    checkpoints.push(new Checkpoint(cx + 100, cy - 50));
+    cx += 200;
+
+    /* Section 26: The Former Finale */
+    platforms.push(new ConveyorBelt(cx, cy, 400, 40, 8));
+    cx += 400;
+
+    springs.push(new Spring(cx + 50, cy, 50, 20));
+
+    const target_x = cx + 400;
+    const target_y = cy - 220;
+    platforms.push(new Block(target_x, target_y, 400, 40));
+
+    cx = target_x + 400;
+    cy = target_y;
+
+    /* Section 27: The Sawtooth Corridor */
+    for (let i = 0; i < 5; i++) {
+      platforms.push(new Block(cx, cy, 150, 40));
+      platforms.push(new Block(cx, cy - 120, 150, 40));
+      hazards.push(new Spike(cx + 70, cy - 30));
+      hazards.push(new Spike(cx + 70, cy - 90));
+      if (i % 2 === 0) turrets.push(new Turret(cx + 300, cy - 60, false));
+      cx += 200;
+    }
+
+    platforms.push(new Block(cx, cy, 200, 40));
+    checkpoints.push(new Checkpoint(cx + 100, cy - 50));
+    cx += 200;
+
+    /* Section 28: The Crumble Zone */
+    for (let i = 0; i < 8; i++) {
+      platforms.push(new FallingPlatform(cx, cy, 60, 40));
+      const s = new RisingSaw(cx + 30, cy + 60);
+      s.state = "ACTIVE";
+      saws.push(s);
+      cx += 90;
+    }
+
+    platforms.push(new Block(cx, cy, 200, 40));
+    cx += 200;
+
+    /* Section 29: The Blink-Step Ascent */
+    platforms.push(new Block(cx, cy, 100, 40));
+    cx += 100;
+
+    for (let i = 0; i < 6; i++) {
+      platforms.push(new BlinkBlock(cx, cy - 100, 60, 20, -i * 50));
+      cx += 80;
+      cy -= 100;
+    }
+
+    platforms.push(new Block(cx, cy, 200, 40));
+    checkpoints.push(new Checkpoint(cx + 100, cy - 50));
+    cx += 200;
+
+    /* Section 30: The Turret Gauntlet */
+    platforms.push(new Block(cx, cy, 800, 40));
+    for (let i = 0; i < 5; i++) {
+      turrets.push(new Turret(cx + 700, cy - (30 + i * 30), false));
+      platforms.push(new Block(cx + 150 + (i * 120), cy - 60, 30, 60));
+    }
+
+    cx += 800;
+    platforms.push(new Block(cx, cy, 200, 40));
+    cx += 200;
+
+    /* Section 31: The Spring-Loaded Void */
+    for (let i = 0; i < 5; i++) {
+      springs.push(new Spring(cx, cy, 40, 20));
+      hazards.push(new Spike(cx, cy + 200));
+      hazards.push(new Spike(cx + 30, cy + 200));
+      cx += 250;
+      cy -= 50;
+    }
+
+    platforms.push(new Block(cx, cy, 200, 40));
+    checkpoints.push(new Checkpoint(cx + 100, cy - 50));
+    cx += 200;
+
+    /* Section 32: The Panic Room */
+    platforms.push(new Block(cx, cy, 100, 40));
+    cx += 100;
+
+    platforms.push(new MovingPlatform(cx, cy, 100, 20, 500, 4));
+
+    for (let i = 0; i < 5; i++) {
+      platforms.push(new Block(cx + 100 + (i * 100), cy - 250, 60, 20));
+      falling_spikes.push(new FallingSpike(cx + 115 + (i * 100), cy - 230));
+    }
+
+    cx += 600;
+    platforms.push(new Block(cx, cy, 200, 40));
+    cx += 200;
+
+    /* --- TROLL SECTION --- */
+    platforms.push(new Block(cx, cy, 100, 40));
+    cx += 200;
+    platforms.push(new MovingPlatform(cx, cy, 80, 20, 150, 4));
+    cx += 300;
+    platforms.push(new Block(cx, cy, 100, 40));
+    cx += 150;
+    platforms.push(new Block(cx, cy, 300, 40));
+    troll_buttons.push(new TrollButton(cx + 130, cy - 10));
+
+    const real_end_x = cx + 450;
+    const real_end_y = cy;
+    platforms.push(new Block(real_end_x, real_end_y, 200, 40));
+    portals.push(new Portal(real_end_x + 75, real_end_y - 80));
+  }
+
+  /* --- SNAP CAMERA TO PLAYER IMMEDIATELY --- */
+  camera.scroll_x = player.centerx - SCREEN_WIDTH / 2;
+  camera.scroll_y = player.centery - SCREEN_HEIGHT / 2;
+}
+
+/* ============================ INIT ============================ */
+player = new Player(50, 14000);
+camera = new Camera(80000, 50000);
+camera.scroll_y = 14000 - SCREEN_HEIGHT / 2;
+
+/* ============================ GRID ============================ */
+function draw_grid(cam_x, cam_y) {
+  const grid_size = 50;
+  const offset_x = ((cam_x * 0.5) % grid_size + grid_size) % grid_size;
+  const offset_y = ((cam_y * 0.5) % grid_size + grid_size) % grid_size;
+  ctx.strokeStyle = css(GRID_COLOR);
+  ctx.lineWidth = 1;
+  for (let x = -grid_size; x <= SCREEN_WIDTH + grid_size; x += grid_size) {
+    ctx.beginPath();
+    ctx.moveTo(Math.round(x - offset_x) + 0.5, 0);
+    ctx.lineTo(Math.round(x - offset_x) + 0.5, SCREEN_HEIGHT);
+    ctx.stroke();
+  }
+  for (let y = -grid_size; y <= SCREEN_HEIGHT + grid_size; y += grid_size) {
+    ctx.beginPath();
+    ctx.moveTo(0, Math.round(y - offset_y) + 0.5);
+    ctx.lineTo(SCREEN_WIDTH, Math.round(y - offset_y) + 0.5);
+    ctx.stroke();
+  }
+}
+
+/* ============================ INPUT ============================ */
+const KEYMAP = {
+  " ": "Space",
+  "ArrowLeft": "ArrowLeft", "ArrowRight": "ArrowRight", "ArrowUp": "ArrowUp", "ArrowDown": "ArrowDown",
+  "Shift": "ShiftLeft", "Escape": "Escape"
+};
+
+function normKey(e) {
+  if (e.code === "ShiftLeft" || e.code === "ShiftRight") return e.code;
+  if (e.key === " ") return "Space";
+  if (e.key.length === 1) return e.key.toLowerCase();
+  return e.key;
+}
+
+let eventQueue = [];
+
+window.addEventListener("keydown", function (e) {
+  const k = normKey(e);
+  if (["Space", "ArrowLeft", "ArrowRight", "ArrowUp", "ArrowDown"].indexOf(k) !== -1) e.preventDefault();
+  keys[k] = true;
+  if (!e.repeat) eventQueue.push({ type: "keydown", key: k });
+});
+window.addEventListener("keyup", function (e) {
+  keys[normKey(e)] = false;
+});
+window.addEventListener("blur", function () {
+  for (const k in keys) keys[k] = false;
+});
+canvas.addEventListener("mousedown", function () { canvas.focus(); });
+canvas.focus();
+
+function processEvents() {
+  const evs = eventQueue;
+  eventQueue = [];
+  for (const ev of evs) {
+    const key = ev.key;
+    if (game_state === "MENU") {
+      if (key === "Space") {
+        build_level("MAIN");
+        game_state = "PLAYING";
+        narrator_text = "Good luck. You'll need it.";
+        game_won = false;
+      }
+      if (key === "t") {
+        build_level("TUTORIAL");
+        game_state = "PLAYING";
+        narrator_text = "Tutorial mode. Don't fail this.";
+        game_won = false;
+      }
+      if (key === "h") game_state = "HELP";
+    } else if (game_state === "HELP") {
+      if (key === "h" || key === "Escape" || key === "Space") game_state = "MENU";
+    } else if (game_state === "PLAYING") {
+      if (key === "r") player.die();
+      if (key === "Escape") game_state = "MENU";
+    }
+  }
+}
+
+/* ============================ UPDATE ============================ */
+function updateState(dt) {
+  if (game_state === "MENU") {
+    if (Math.random() < 0.2) {
+      spawn_particles(randInt(0, SCREEN_WIDTH), randInt(0, SCREEN_HEIGHT), 1, RED, 2);
+    }
+    for (let i = particles.length - 1; i >= 0; i--) {
+      particles[i].update();
+      if (particles[i].life <= 0) particles.splice(i, 1);
+    }
+  } else if (game_state === "HELP") {
+    /* nothing */
+  } else if (game_state === "CREDITS") {
+    const line_height = 50;
+    const last_line_current_y = scroll_y + (CREDITS_TEXT.length - 1) * line_height;
+    if (last_line_current_y > SCREEN_HEIGHT / 2) {
+      scroll_y -= 0.5;
+    } else {
+      credits_timer += 1;
+    }
+    if (credits_timer > 240) {
+      fade_alpha += 5;
+      if (fade_alpha >= 255) {
+        fade_alpha = 255;
+        game_state = "MENU";
+      }
+    }
+  } else if (game_state === "PLAYING") {
+    if (respawn_timer > 0) {
+      respawn_timer -= dt;
+      if (respawn_timer <= 0) {
+        respawn_timer = 0;
+        if (!player.alive) player.actual_respawn();
+      }
+    }
+
+    if (!game_won) {
+      player.update(keys, platforms, hazards, invisible_blocks, springs, falling_spikes, troll_buttons);
+      for (const b of invisible_blocks) b.update();
+      for (const p of platforms) {
+        if (p instanceof FallingPlatform) p.update();
+        if (p instanceof MovingPlatform) p.update();
+        if (p instanceof BlinkBlock) p.update();
+        if (p instanceof TrickPlatform) { p.check_trigger(player); p.update(); }
+      }
+
+      for (const c of checkpoints) c.update(player);
+      for (const pt of portals) pt.update();
+      for (const t of turrets) t.update();
+      for (let i = bullets.length - 1; i >= 0; i--) {
+        bullets[i].update();
+        if (bullets[i].dead) bullets.splice(i, 1);
+      }
+      for (const s of saws) s.update();
+      for (const fs of falling_spikes) fs.update(player);
+
+      camera.update(player);
+
+      let hitPortal = false;
+      for (const pt of portals) if (overlap(player.rect(), pt.rect)) { hitPortal = true; break; }
+      if (hitPortal) {
+        game_won = true;
+        spawn_particles(player.centerx, player.centery, 100, GREEN, 8);
+        if (current_mode === "MAIN") {
+          game_state = "CREDITS";
+          scroll_y = SCREEN_HEIGHT + 50;
+          credits_timer = 0;
+          fade_alpha = 0;
+        } else {
+          game_state = "MENU";
+          spawn_particles(SCREEN_WIDTH / 2, SCREEN_HEIGHT / 2, 100, CYAN, 10);
+        }
+      }
+    }
+
+    for (let i = particles.length - 1; i >= 0; i--) {
+      particles[i].update();
+      if (particles[i].life <= 0) particles.splice(i, 1);
+    }
+  }
+}
+
+/* ============================ RENDER ============================ */
+function render() {
+  ctx.globalAlpha = 1;
+
+  if (game_state === "MENU") {
+    ctx.fillStyle = css(BG_COLOR);
+    ctx.fillRect(0, 0, SCREEN_WIDTH, SCREEN_HEIGHT);
+
+    /* Title */
+    const tW = textWidth("CUBE OF RAGE", title_font);
+    drawText("CUBE OF RAGE", SCREEN_WIDTH / 2 - tW / 2, 100, title_font, RED);
+
+    /* Tutorial button */
+    const tut_text = "[ T ]  TUTORIAL LEVEL";
+    const tw = textWidth(tut_text, font);
+    const th = textHeight(font);
+    const tut_rect = { x: SCREEN_WIDTH / 2 - tw / 2, y: 330 - th / 2, w: tw, h: th };
+    ctx.fillStyle = css(DARK_GRAY);
+    ctx.fillRect(tut_rect.x - 10, tut_rect.y - 5, tut_rect.w + 20, tut_rect.h + 10);
+    ctx.strokeStyle = css(CYAN);
+    ctx.lineWidth = 2;
+    ctx.strokeRect(tut_rect.x - 10 + 1, tut_rect.y - 5 + 1, tut_rect.w + 18, tut_rect.h + 8);
+    drawText(tut_text, tut_rect.x, tut_rect.y, font, CYAN);
+
+    /* Animated "Press SPACE to Start" */
+    const sub_text = "Press SPACE to Start";
+    const scale = 1.0 + 0.05 * Math.sin(ticks() * 0.005);
+    const sw = textWidth(sub_text, menu_font);
+    const sh = textHeight(menu_font);
+    ctx.save();
+    ctx.translate(SCREEN_WIDTH / 2, 250 + sh / 2);
+    ctx.scale(scale, scale);
+    drawText(sub_text, -sw / 2, -sh / 2, menu_font, WHITE);
+    ctx.restore();
+
+    const c1 = "WASD / ARROWS to Move";
+    const c2 = "SPACE / W / UP to Jump";
+    const c3 = "LEFT SHIFT / Z / K to Dash";
+    const c4 = "Press H for Object Legend";
+    drawText(c1, SCREEN_WIDTH / 2 - textWidth(c1, font) / 2, 400, font, LIGHT_GRAY);
+    drawText(c2, SCREEN_WIDTH / 2 - textWidth(c2, font) / 2, 430, font, LIGHT_GRAY);
+    drawText(c3, SCREEN_WIDTH / 2 - textWidth(c3, font) / 2, 460, font, LIGHT_GRAY);
+    drawText(c4, SCREEN_WIDTH / 2 - textWidth(c4, font) / 2, 530, font, GOLD);
+
+    for (const p of particles) p.draw(null);
+
+  } else if (game_state === "HELP") {
+    ctx.fillStyle = css(BG_COLOR);
+    ctx.fillRect(0, 0, SCREEN_WIDTH, SCREEN_HEIGHT);
+
+    const title = "OBJECT LEGEND";
+    drawText(title, SCREEN_WIDTH / 2 - textWidth(title, big_font) / 2, 20, big_font, WHITE);
+
+    const exit_txt = "Press H or ESC to Return";
+    drawText(exit_txt, SCREEN_WIDTH / 2 - textWidth(exit_txt, font) / 2, 550, font, LIGHT_GRAY);
+
+    const start_y = 100;
+    const col1_x = 100;
+    const col2_x = 450;
+    const spacing = 60;
+
+    function draw_legend_item(x, y, text, draw_func) {
+      draw_func(x, y);
+      drawText(text, x + 60, y + 5, font, WHITE);
+    }
+
+    draw_legend_item(col1_x, start_y, "Checkpoint (Save)", function (x, y) {
+      fillRect(x, y, 20, 40, GRAY);
+      fillRect(x, y, 4, 40, WHITE);
+      fillRect(x + 4, y + 5, 16, 12, GOLD);
+      ctx.beginPath();
+      ctx.arc(x + 10, y + 30, 4, 0, Math.PI * 2);
+      ctx.fillStyle = css(GREEN);
+      ctx.fill();
+    });
+
+    draw_legend_item(col1_x, start_y + spacing, "Spring (Bounce)", function (x, y) {
+      fillRect(x, y + 10, 40, 20, SPRING_COLOR);
+      ctx.strokeStyle = css(WHITE);
+      ctx.lineWidth = 4;
+      ctx.beginPath();
+      ctx.moveTo(x, y + 12);
+      ctx.lineTo(x + 40, y + 12);
+      ctx.stroke();
+    });
+
+    draw_legend_item(col1_x, start_y + spacing * 2, "Conveyor (Moves You)", function (x, y) {
+      fillRect(x, y + 10, 40, 20, CONVEYOR_COLOR);
+      ctx.strokeStyle = css(WHITE);
+      ctx.lineWidth = 2;
+      ctx.beginPath(); ctx.moveTo(x, y + 20); ctx.lineTo(x + 10, y + 20); ctx.stroke();
+      ctx.beginPath(); ctx.moveTo(x + 20, y + 20); ctx.lineTo(x + 30, y + 20); ctx.stroke();
+    });
+
+    draw_legend_item(col1_x, start_y + spacing * 3, "Turret (Shoots)", function (x, y) {
+      fillRect(x, y, 30, 30, TURRET_COLOR);
+      fillRect(x + 20, y + 5, 10, 20, BLACK);
+    });
+
+    draw_legend_item(col1_x, start_y + spacing * 4, "Saw (Don't Touch)", function (x, y) {
+      ctx.beginPath();
+      ctx.arc(x + 20, y + 20, 20, 0, Math.PI * 2);
+      ctx.fillStyle = css(SAW_COLOR);
+      ctx.fill();
+      ctx.lineWidth = 2;
+      ctx.strokeStyle = css(BLACK);
+      ctx.stroke();
+    });
+
+    draw_legend_item(col2_x, start_y, "Spike (Deadly)", function (x, y) {
+      ctx.beginPath();
+      ctx.moveTo(x, y + 30);
+      ctx.lineTo(x + 15, y);
+      ctx.lineTo(x + 30, y + 30);
+      ctx.closePath();
+      ctx.fillStyle = css(RED);
+      ctx.fill();
+      ctx.lineWidth = 2;
+      ctx.strokeStyle = css(BLACK);
+      ctx.stroke();
+    });
+
+    draw_legend_item(col2_x, start_y + spacing, "Falling Platform", function (x, y) {
+      fillRect(x, y, 40, 30, DARK_GRAY);
+      ctx.strokeStyle = css(BLACK);
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.moveTo(x + 5, y);
+      ctx.lineTo(x + 35, y + 5);
+      ctx.stroke();
+    });
+
+    draw_legend_item(col2_x, start_y + spacing * 2, "Blink Block (Vanishes)", function (x, y) {
+      fillRect(x, y, 40, 30, BLINK_COLOR);
+      strokeRect(x + 0.5, y + 0.5, 39, 29, WHITE, 1);
+    });
+
+    draw_legend_item(col2_x, start_y + spacing * 3, "Button (???)", function (x, y) {
+      fillRect(x, y + 15, 40, 10, BUTTON_COLOR);
+      strokeRect(x + 0.5, y + 15.5, 39, 9, WHITE, 1);
+    });
+
+    draw_legend_item(col2_x, start_y + spacing * 4, "Portal (Goal)", function (x, y) {
+      fillRect(x, y, 30, 40, GREEN);
+    });
+
+  } else if (game_state === "CREDITS") {
+    ctx.fillStyle = css(BLACK);
+    ctx.fillRect(0, 0, SCREEN_WIDTH, SCREEN_HEIGHT);
+
+    const line_height = 50;
+
+    if (credits_timer > 0) {
+      const final_line = CREDITS_TEXT[CREDITS_TEXT.length - 1];
+      const tw = textWidth(final_line[0], credit_font);
+      drawText(final_line[0], SCREEN_WIDTH / 2 - tw / 2, SCREEN_HEIGHT / 2 - textHeight(credit_font) / 2,
+               credit_font, final_line[1]);
+    } else {
+      for (let i = 0; i < CREDITS_TEXT.length; i++) {
+        const line = CREDITS_TEXT[i][0];
+        const color = CREDITS_TEXT[i][1];
+        const y = scroll_y + i * line_height;
+        if (-50 < y && y < SCREEN_HEIGHT + 50) {
+          const tw = textWidth(line, credit_font);
+          drawText(line, SCREEN_WIDTH / 2 - tw / 2, y - textHeight(credit_font) / 2, credit_font, color);
+        }
+      }
+    }
+
+    if (credits_timer > 240) {
+      ctx.globalAlpha = Math.min(1, fade_alpha / 255);
+      ctx.fillStyle = css(BLACK);
+      ctx.fillRect(0, 0, SCREEN_WIDTH, SCREEN_HEIGHT);
+      ctx.globalAlpha = 1;
+    }
+
+  } else if (game_state === "PLAYING") {
+    ctx.fillStyle = css(BG_COLOR);
+    ctx.fillRect(0, 0, SCREEN_WIDTH, SCREEN_HEIGHT);
+    draw_grid(camera.scroll_x, camera.scroll_y);
+
+    for (const e of platforms) e.draw(camera);
+    for (const e of hazards) e.draw(camera);
+    for (const e of falling_spikes) e.draw(camera);
+    for (const e of checkpoints) e.draw(camera);
+    for (const e of portals) e.draw(camera);
+    for (const e of invisible_blocks) e.draw(camera);
+    for (const e of turrets) e.draw(camera);
+    for (const e of bullets) e.draw(camera);
+    for (const e of springs) e.draw(camera);
+    for (const e of troll_buttons) e.draw(camera);
+    for (const e of tutorial_signs) e.draw(camera);
+
+    for (const s of saws) {
+      s.drawWarning(camera);
+      if (s.state !== "WAIT") s.draw(camera);
+    }
+
+    if (player.alive) player.draw(camera);
+    for (const p of particles) p.draw(camera);
+
+    drawText(narrator_text, 20, 20, font, WHITE);
+    const dc = "Deaths: " + death_count;
+    drawText(dc, SCREEN_WIDTH - 150, 20, font, RED);
+  }
+}
+
+/* ============================ MAIN LOOP ============================ */
+const STEP = 1000 / FPS;
+let accumulator = 0;
+let lastTime = performance.now();
+
+function loop(now) {
+  requestAnimationFrame(loop);
+  let dt = now - lastTime;
+  lastTime = now;
+  if (dt > 250) dt = 250;
+  accumulator += dt;
+
+  processEvents();
+
+  let steps = 0;
+  while (accumulator >= STEP && steps < 5) {
+    updateState(STEP);
+    accumulator -= STEP;
+    steps += 1;
+  }
+  if (steps === 5) accumulator = 0;
+
+  render();
+}
+
+requestAnimationFrame(loop);
+
+</script>
+</body>
+</html>
